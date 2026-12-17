@@ -39,6 +39,13 @@ The key stays on this server. Gemini never sees the database directly: it calls 
 count are worked out here, not by the model, and the package cards sent to the browser come from the database and only for
 packages the reply names. The endpoint allows 30 messages per visitor every 10 minutes.
 
+### Email notifications
+Optional. Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` (any SMTP provider;
+for Gmail use `smtp.gmail.com`, port 465, `SMTP_SECURE=true` and an app password). Emails go out when a booking request
+is submitted (customer and caterer), when the caterer accepts it and the quotation is ready (customer), and when a payment
+is completed (customer and caterer). Every email is also an in-app notification. Without `SMTP_HOST`, only the in-app
+notifications are sent. Emails are sent in the background and never to deactivated accounts.
+
 ## Scripts
 | Script | What it does |
 | --- | --- |
@@ -88,7 +95,9 @@ their packages, admins all. A booking outside your scope is a 404.
 | --- | --- | --- | --- |
 | POST | `/api/bookings` | Customer | `packageId, eventType, eventDate (YYYY-MM-DD), location, guestCount, specialInstructions?`. The total is price per person × guests from the database; any amount sent is ignored |
 | GET | `/api/bookings` | Signed in | `status` (comma list), `paymentStatus`, `awaitingPayment`, `search`, `manager` (admin), `from`/`to`, `sort` newest/event_asc/event_desc, `page`, `limit` ≤ 50 |
+| GET | `/api/bookings/calendar` | Manager, admin | `from`, `to` (YYYY-MM-DD, at most 45 days apart). Accepted bookings (confirmed to completed) by event date; managers see their own |
 | GET | `/api/bookings/:id` | Signed in | Adds `allowedTransitions`, `canCancel` and `awaitingPayment` for the caller |
+| GET | `/api/bookings/:id/quotation` | Signed in | PDF quotation once the caterer has accepted the booking (409 before). Same visibility as the booking |
 | PATCH | `/api/bookings/:id/status` | Manager (owner) | `{ status, note? }`: confirmed or rejected from pending, then preparation, in_progress, completed. Never sets payment |
 | PATCH | `/api/bookings/:id/cancel` | Customer (pending only), admin (any active) | `{ reason? }` |
 
@@ -145,6 +154,14 @@ Reviews by deactivated accounts are not shown. Booking details include `review` 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
 | POST | `/api/contact` | Anyone | `{ name, email, phone?, topic: general \| booking \| partner \| feedback, message }`. Saved to `contactMessages` and sent to admins as a notification. 5 messages per hour per IP |
+
+### Wishlist
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/wishlist` | Customer | Saved packages as cards, newest first, each with `available` (false when paused, hidden or the caterer is deactivated) |
+| GET | `/api/wishlist/ids` | Customer | Ids of saved packages |
+| PUT | `/api/wishlist/:packageId` | Customer | Saves a bookable package; saving twice is fine. At most 100 |
+| DELETE | `/api/wishlist/:packageId` | Customer | |
 
 ### Notifications
 | Method | Path | Who | Notes |

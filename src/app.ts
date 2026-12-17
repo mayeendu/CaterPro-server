@@ -13,6 +13,7 @@ import statsRouter from "./routes/stats.js";
 import assistantRouter from "./routes/assistant.js";
 import reviewsRouter from "./routes/reviews.js";
 import contactRouter from "./routes/contact.js";
+import wishlistRouter from "./routes/wishlist.js";
 import adminRouter from "./routes/admin.js";
 import managerProfileRouter from "./routes/managerProfile.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
@@ -25,6 +26,8 @@ app.use(
   cors({
     origin: env.clientUrls,
     credentials: true,
+    // Lets the browser read the file name of downloads such as quotation PDFs.
+    exposedHeaders: ["Content-Disposition"],
   })
 );
 // Stripe signs the raw body, so the webhook must be read before express.json() parses it.
@@ -46,6 +49,7 @@ app.use("/api/stats", statsRouter);
 app.use("/api/assistant", assistantRouter);
 app.use("/api/reviews", reviewsRouter);
 app.use("/api/contact", contactRouter);
+app.use("/api/wishlist", wishlistRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/manager-profile", managerProfileRouter);
 
