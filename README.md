@@ -18,6 +18,18 @@ npm run dev
 ## Environment
 See `.env.example`. `IMGBB_API_KEY` is optional: without it, image uploads answer 503 and users paste image URLs instead.
 
+### Stripe payments
+1. Put your test secret key (`sk_test_...`) in `STRIPE_SECRET_KEY`. Without it, `POST /api/payments/checkout` answers 503.
+2. Local webhooks: run `stripe listen --forward-to localhost:5000/api/payments/webhook` and put the `whsec_...` it prints in
+   `STRIPE_WEBHOOK_SECRET`. In production, add an endpoint for `https://<api-host>/api/payments/webhook` in the Stripe
+   dashboard with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired` and `charge.refunded`.
+3. The first `CLIENT_URL` is where Stripe sends customers back to, so list the live site first.
+
+Payments are verified on the server twice over: the success page asks the API, which asks Stripe; the webhook does the
+same. Either one settles the payment, and only once. Charges are in BDT by default (`STRIPE_CURRENCY`). One online
+payment can be at most ৳9,99,999 (Stripe's 8-digit limit), so bookings above that are refused when they are made.
+
 ## Scripts
 | Script | What it does |
 | --- | --- |
@@ -69,6 +81,18 @@ their packages, admins all. A booking outside your scope is a 404.
 | GET | `/api/bookings/:id` | Signed in | Adds `allowedTransitions`, `canCancel` and `awaitingPayment` for the caller |
 | PATCH | `/api/bookings/:id/status` | Manager (owner) | `{ status, note? }`: confirmed or rejected from pending, then preparation, in_progress, completed. Never sets payment |
 | PATCH | `/api/bookings/:id/cancel` | Customer (pending only), admin (any active) | `{ reason? }` |
+
+### Payments
+All routes except the webhook need a signed-in user. Lists, summary and details are scoped like bookings.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/api/payments/checkout` | Customer | `{ bookingId }`. Only for a completed, unpaid booking. Reuses an open checkout; returns `{ url, transactionId }` |
+| POST | `/api/payments/verify` | Customer | `{ sessionId }` from the success URL. Asks Stripe and settles the payment; returns the transaction status |
+| POST | `/api/payments/webhook` | Stripe | Signed with `STRIPE_WEBHOOK_SECRET` |
+| GET | `/api/payments` | Signed in | `status` pending/paid/failed/refunded, `search` (transaction ID, package, customer), `manager` (admin), `page`, `limit` |
+| GET | `/api/payments/summary` | Signed in | Totals by status and the completed bookings still awaiting payment |
+| GET | `/api/payments/:id` | Signed in | One transaction with customer, caterer and event |
 
 ### Notifications
 | Method | Path | Who | Notes |
