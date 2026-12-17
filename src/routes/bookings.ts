@@ -8,6 +8,7 @@ import {
   type BookingStatus,
 } from "../constants/bookings.js";
 import { PUBLIC_PACKAGE_MATCH } from "../constants/filters.js";
+import { MAX_ONLINE_TOTAL, OWING_PAYMENT_STATUSES } from "../constants/payments.js";
 import { requireRole, verifyToken, type AuthUser } from "../middleware/auth.js";
 import { ApiError } from "../middleware/errorHandler.js";
 import { notify } from "../services/notifications.js";
@@ -52,6 +53,10 @@ router.post("/", requireRole("customer"), async (req, res) => {
   if (duplicate) throw new ApiError(409, "You already have an active booking for this package on that date");
 
   const totalAmount = pkg.pricePerPerson * input.guestCount;
+  if (totalAmount > MAX_ONLINE_TOTAL) {
+    const maxGuests = Math.floor(MAX_ONLINE_TOTAL / pkg.pricePerPerson);
+    throw new ApiError(400, `guestCount: The total can be at most ${bdt(MAX_ONLINE_TOTAL)} to pay online. Book up to ${maxGuests} guests for this package`);
+  }
   const now = new Date();
   const doc = {
     customerId,
@@ -125,7 +130,7 @@ router.get("/", async (req, res) => {
   const match: Document = scopeFor(user);
   if (q.status.length) match.status = { $in: q.status };
   if (q.paymentStatus) match.paymentStatus = q.paymentStatus;
-  if (q.awaitingPayment === "true") Object.assign(match, { status: "completed", paymentStatus: { $ne: "paid" } });
+  if (q.awaitingPayment === "true") Object.assign(match, { status: "completed", paymentStatus: { $in: OWING_PAYMENT_STATUSES } });
   if (q.manager && user.role === "admin") match.managerId = new ObjectId(q.manager);
   if (q.from || q.to) {
     match.eventDate = { ...(q.from && { $gte: dayToDate(q.from) }), ...(q.to && { $lte: dayToDate(q.to) }) };
@@ -217,7 +222,7 @@ router.get("/:id", async (req, res) => {
       ...booking,
       allowedTransitions: user.role === "manager" ? (MANAGER_TRANSITIONS[status] ?? []) : [],
       canCancel: (user.role === "customer" && status === "pending") || (user.role === "admin" && ACTIVE_STATUSES.includes(status)),
-      awaitingPayment: status === "completed" && booking.paymentStatus !== "paid",
+      awaitingPayment: status === "completed" && OWING_PAYMENT_STATUSES.includes(booking.paymentStatus),
     },
   });
 });
