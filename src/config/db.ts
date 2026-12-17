@@ -1,5 +1,6 @@
 import { MongoClient, type Db } from "mongodb";
 import { env } from "./env.js";
+import { ensureIndexes } from "./indexes.js";
 
 const client = new MongoClient(env.mongoUri);
 let db: Db | null = null;
@@ -8,7 +9,9 @@ let db: Db | null = null;
 export async function connectDB(): Promise<Db> {
   if (db) return db;
   await client.connect();
-  db = client.db(env.dbName);
+  const database = client.db(env.dbName);
+  await ensureIndexes(database);
+  db = database;
   return db;
 }
 
