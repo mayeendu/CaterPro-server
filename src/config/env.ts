@@ -22,6 +22,10 @@ export const env = {
   stripeCurrency: (process.env.STRIPE_CURRENCY ?? "bdt").toLowerCase(),
   // Only for local testing against stripe-mock or a fake server, e.g. http://localhost:12111
   stripeApiBase: process.env.STRIPE_API_BASE ?? "",
+  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.8-flash",
+  // Only for local testing against a fake Gemini server
+  geminiApiBase: process.env.GEMINI_API_BASE ?? "",
 };
 
 // Where Stripe sends customers back to. The first CLIENT_URL is the main site.
