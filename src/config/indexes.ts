@@ -30,5 +30,7 @@ export async function ensureIndexes(db: Db) {
     ),
     db.collection("transactions").createIndex({ customerId: 1, createdAt: -1 }),
     db.collection("transactions").createIndex({ managerId: 1, createdAt: -1 }),
+    db.collection("transactions").createIndex({ status: 1, paidAt: 1 }),
+    db.collection("managerProfiles").createIndex({ userId: 1 }, { unique: true }),
   ]);
 }

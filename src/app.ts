@@ -9,6 +9,9 @@ import uploadsRouter from "./routes/uploads.js";
 import bookingsRouter from "./routes/bookings.js";
 import notificationsRouter from "./routes/notifications.js";
 import paymentsRouter, { stripeWebhook } from "./routes/payments.js";
+import statsRouter from "./routes/stats.js";
+import adminRouter from "./routes/admin.js";
+import managerProfileRouter from "./routes/managerProfile.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -34,6 +37,9 @@ app.use("/api/uploads", uploadsRouter);
 app.use("/api/bookings", bookingsRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/payments", paymentsRouter);
+app.use("/api/stats", statsRouter);
+app.use("/api/admin", adminRouter);
+app.use("/api/manager-profile", managerProfileRouter);
 
 app.use(notFound);
 app.use(errorHandler);
