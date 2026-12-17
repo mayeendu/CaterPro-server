@@ -12,7 +12,9 @@ export type NotificationType =
   | "payment_success"
   | "payment_received"
   | "payment_refunded"
-  | "role_changed";
+  | "role_changed"
+  | "review_received"
+  | "contact_message";
 
 export interface NewNotification {
   type: NotificationType;

@@ -216,6 +216,7 @@ router.get("/:id", async (req, res) => {
     .toArray();
 
   const status = booking.status as BookingStatus;
+  const review = await getDB().collection("reviews").findOne({ bookingId: booking._id }, { projection: { rating: 1, comment: 1, createdAt: 1 } });
   res.json({
     success: true,
     data: {
@@ -223,6 +224,8 @@ router.get("/:id", async (req, res) => {
       allowedTransitions: user.role === "manager" ? (MANAGER_TRANSITIONS[status] ?? []) : [],
       canCancel: (user.role === "customer" && status === "pending") || (user.role === "admin" && ACTIVE_STATUSES.includes(status)),
       awaitingPayment: status === "completed" && OWING_PAYMENT_STATUSES.includes(booking.paymentStatus),
+      review,
+      canReview: user.role === "customer" && status === "completed" && booking.paymentStatus === "paid" && !review,
     },
   });
 });
