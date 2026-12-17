@@ -12,13 +12,15 @@ import { MAX_ONLINE_TOTAL, OWING_PAYMENT_STATUSES } from "../constants/payments.
 import { requireRole, verifyToken, type AuthUser } from "../middleware/auth.js";
 import { ApiError } from "../middleware/errorHandler.js";
 import { notify } from "../services/notifications.js";
+import { QUOTATION_STATUSES, quotationNumber, renderQuotation } from "../services/quotation.js";
 import { dayToDate, todayInDhaka } from "../utils/dates.js";
 import { escapeRegex, parse, toObjectId } from "../utils/validate.js";
-import { bookingListQuery, cancelSchema, createBookingSchema, statusUpdateSchema } from "../validation/bookings.js";
+import { bookingListQuery, calendarQuery, cancelSchema, createBookingSchema, statusUpdateSchema } from "../validation/bookings.js";
 
 const router = Router();
 const bookings = () => getDB().collection("bookings");
 const NOT_FOUND = "Booking not found";
+const CALENDAR_STATUSES: BookingStatus[] = ["confirmed", "preparation", "in_progress", "completed"];
 
 const bdt = (n: number) => `৳${n.toLocaleString("en-IN")}`;
 const bookingLink = (role: "customer" | "manager", id: ObjectId | string) => `/dashboard/${role}/bookings/${id}`;
@@ -92,13 +94,13 @@ router.post("/", requireRole("customer"), async (req, res) => {
       title: "New booking request",
       message: `${req.user!.name} requested ${pkg.name} for ${input.guestCount} guests on ${input.eventDate}.`,
       link: bookingLink("manager", insertedId),
-    }),
+    }, { subject: `New booking request: ${pkg.name}`, lines: ["Accept or decline it from your dashboard."], actionLabel: "Review the request" }),
     notify([customerId], {
       type: "booking_submitted",
       title: "Booking request sent",
       message: `Your total for ${pkg.name} is ${bdt(totalAmount)} (${input.guestCount} guests × ${bdt(pkg.pricePerPerson)}). You pay after the event.`,
       link: bookingLink("customer", insertedId),
-    }),
+    }, { subject: `Booking request sent: ${pkg.name}`, lines: ["We'll email you when the caterer confirms it."], actionLabel: "View your booking" }),
   ]);
 
   res.status(201).json({ success: true, data: { _id: insertedId, ...doc } });
@@ -191,9 +193,9 @@ async function loadVisible(id: unknown, user: AuthUser) {
   return booking;
 }
 
-router.get("/:id", async (req, res) => {
-  const user = req.user!;
-  const base = await loadVisible(req.params.id, user);
+// The booking with customer, caterer and business details joined, for the detail page and the quotation.
+async function loadDetail(id: unknown, user: AuthUser) {
+  const base = await loadVisible(id, user);
   const [booking] = await bookings()
     .aggregate([
       { $match: { _id: base._id } },
@@ -214,6 +216,41 @@ router.get("/:id", async (req, res) => {
       ...(user.role === "customer" ? [{ $project: { "manager.email": 0 } }] : []),
     ])
     .toArray();
+  return booking;
+}
+
+// Events on a manager's calendar (admins see every caterer's): accepted bookings between two days, inclusive.
+router.get("/calendar", requireRole("manager", "admin"), async (req, res) => {
+  const { from, to } = parse(calendarQuery, req.query);
+  const user = req.user!;
+  const items = await bookings()
+    .aggregate([
+      { $match: { ...scopeFor(user), status: { $in: CALENDAR_STATUSES }, eventDate: { $gte: dayToDate(from), $lte: dayToDate(to) } } },
+      { $sort: { eventDate: 1, createdAt: 1 } },
+      { $limit: 500 },
+      ...personLookup("customerId", "customer"),
+      {
+        $project: {
+          eventDate: 1,
+          eventType: 1,
+          location: 1,
+          guestCount: 1,
+          status: 1,
+          paymentStatus: 1,
+          totalAmount: 1,
+          packageName: "$packageSnapshot.name",
+          customer: { name: "$customer.name", phone: "$customer.phone" },
+          managerId: 1,
+        },
+      },
+    ])
+    .toArray();
+  res.json({ success: true, data: items });
+});
+
+router.get("/:id", async (req, res) => {
+  const user = req.user!;
+  const booking = await loadDetail(req.params.id, user);
 
   const status = booking.status as BookingStatus;
   const review = await getDB().collection("reviews").findOne({ bookingId: booking._id }, { projection: { rating: 1, comment: 1, createdAt: 1 } });
@@ -228,6 +265,18 @@ router.get("/:id", async (req, res) => {
       canReview: user.role === "customer" && status === "completed" && booking.paymentStatus === "paid" && !review,
     },
   });
+});
+
+// Downloads the quotation as a PDF once the caterer has accepted the booking (the price is then fixed).
+router.get("/:id/quotation", async (req, res) => {
+  const booking = await loadDetail(req.params.id, req.user!);
+  if (!QUOTATION_STATUSES.includes(booking.status)) {
+    throw new ApiError(409, "The quotation is available once the caterer accepts this booking");
+  }
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="caterpro-quotation-${quotationNumber(booking)}.pdf"`);
+  res.setHeader("Cache-Control", "private, no-store");
+  renderQuotation(booking).pipe(res);
 });
 
 // Manager moves a booking forward: accept or reject a request, then preparation, in progress, completed.
@@ -265,7 +314,16 @@ router.patch("/:id/status", requireRole("manager"), async (req, res) => {
     in_progress: { type: "booking_progress", title: "Your event is being served", message: `${name} is being served now.` },
     completed: { type: "booking_completed", title: "Event completed: payment open", message: `${name} is complete. You can now pay ${bdt(booking.totalAmount)} online.` },
   };
-  await notify([booking.customerId], { ...messages[next], link: bookingLink("customer", booking._id) });
+  // Accepting a request fixes the price: the customer gets the quotation by email too.
+  const email =
+    next === "confirmed"
+      ? {
+          subject: `Your quotation for ${name} is ready`,
+          lines: [`Total for ${booking.guestCount} guests: ${bdt(booking.totalAmount)}. Download the quotation as a PDF from your booking.`],
+          actionLabel: "View quotation",
+        }
+      : undefined;
+  await notify([booking.customerId], { ...messages[next], link: bookingLink("customer", booking._id) }, email);
 
   res.json({ success: true, data: { _id: booking._id, status: next } });
 });

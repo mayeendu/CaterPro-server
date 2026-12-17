@@ -57,3 +57,9 @@ export const bookingListQuery = z
     limit: z.coerce.number().int().min(1).max(50).default(10),
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to, { message: "Start date can't be after end date", path: ["from"] });
+
+// A calendar view asks for one visible range, at most about six weeks (a month grid with padding days).
+export const calendarQuery = z
+  .object({ from: day, to: day })
+  .refine((q) => q.from <= q.to, { message: "'from' must be on or before 'to'", path: ["to"] })
+  .refine((q) => q.to <= addDays(q.from, 45), { message: "Ask for at most 45 days at a time", path: ["to"] });
