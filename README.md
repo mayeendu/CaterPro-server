@@ -1,13 +1,36 @@
 # CaterPro Server
 
-REST API for **CaterPro**, a catering service management platform that connects customers with
-catering businesses.
+REST API for **CaterPro**, a catering service management platform that connects customers with catering businesses. The
+web client is [CaterPro-client](https://github.com/mayeendu/CaterPro-client).
 
-> Work in progress. Live URL, features and the full package list are added as they are built.
+**Live API:** _add the deployed API URL here_
 
-## Tech
-Express, TypeScript, MongoDB
+**Live site:** _add the deployed site URL here_
 
+## Key features
+- Packages, categories and menus with public search, filters, sorting and pagination.
+- Bookings with a status workflow (pending, confirmed, preparation, in progress and completed, or rejected and cancelled),
+  checked by role at every step.
+- Stripe Checkout payments, confirmed both by the success page and by a signed webhook, plus PDF quotations.
+- Role-based access for customers, catering managers and admins, using JWTs from BetterAuth verified against its JWKS.
+- Dashboard statistics, admin user management, reviews, wishlists, in-app and email notifications, a contact form, and
+  the Gemini-powered CaterPro Assistant.
+
+## Tech and npm packages
+| Package | Used for |
+| --- | --- |
+| `express` | HTTP server and routing |
+| `typescript`, `tsx` | Types, and running TypeScript in development |
+| `mongodb` | Database driver |
+| `zod` | Request validation |
+| `jose` | Verifying BetterAuth JWTs against its JWKS |
+| `cors` | Allowing the client's origin |
+| `dotenv` | Loading `.env` |
+| `multer` | Image uploads (forwarded to ImgBB) |
+| `stripe` | Checkout sessions, webhooks and refunds |
+| `@google/genai` | The Gemini assistant |
+| `nodemailer` | Email notifications |
+| `pdfkit` | PDF quotations |
 ## Run locally
 ```bash
 npm install
@@ -169,3 +192,18 @@ Reviews by deactivated accounts are not shown. Booking details include `review` 
 | GET | `/api/notifications` | Signed in | Newest first, `limit` (default 15); returns `{ items, unread }` |
 | PATCH | `/api/notifications/:id/read` | Signed in | Own notifications only |
 | PATCH | `/api/notifications/read-all` | Signed in | |
+
+## Deploying (Vercel)
+The app is exported from `src/index.ts` (`export default app`), so Vercel runs it as a serverless Express function with no
+extra config. On Vercel the server doesn't call `listen`: it connects to MongoDB on the first request and reuses the
+connection after that.
+
+1. Import this repository as a new Vercel project. The framework preset is detected as Express.
+2. Set the variables from `.env.example`. In production `CLIENT_URL` and `BETTER_AUTH_URL` are both the live site's URL,
+   and `DB_NAME` must match the client's.
+3. In MongoDB Atlas, allow connections from anywhere (`0.0.0.0/0`), because Vercel functions have no fixed IP.
+4. Add the Stripe webhook endpoint `https://<api-host>/api/payments/webhook` (events listed above) and put its signing
+   secret in `STRIPE_WEBHOOK_SECRET`.
+5. Run `npm run seed:categories` once against the production database (with the production `MONGODB_URI` in `.env`).
+
+Any other Node host works too: `npm run build`, then `npm start`.
