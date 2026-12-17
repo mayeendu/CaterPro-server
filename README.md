@@ -94,6 +94,27 @@ All routes except the webhook need a signed-in user. Lists, summary and details 
 | GET | `/api/payments/summary` | Signed in | Totals by status and the completed bookings still awaiting payment |
 | GET | `/api/payments/:id` | Signed in | One transaction with customer, caterer and event |
 
+### Dashboard stats
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/stats/overview` | Signed in | Shaped by role. Customer: booking totals, amount paid, awaiting payment, recent bookings. Manager: package, request, event and revenue totals, 12-month revenue, status distribution, popular packages, upcoming events. Admin: platform totals plus bookings per caterer. All computed with MongoDB aggregation (`$facet`, `$group`, `$lookup`); months are in Asia/Dhaka time |
+
+### Admin users
+Admin only.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/admin/users` | `role`, `status`, `search` (name or email), `page`, `limit`. Includes package and booking counts and the business name |
+| GET | `/api/admin/users/:id` | Account, business profile, bookings by status, amount paid or received, packages, recent bookings |
+| PATCH | `/api/admin/users/:id/status` | `{ status: "active" \| "inactive" }`. Not for yourself or other admins. Deactivating ends the user's sessions; their packages leave the catalogue |
+| PATCH | `/api/admin/users/:id/role` | `{ role: "manager" \| "admin" }`, customers only. The user is notified |
+
+### Business profile
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/manager-profile/me` | Manager | `null` until saved |
+| PUT | `/api/manager-profile/me` | Manager | `{ businessName, description, phone, address, image }`. Shown on packages and bookings |
+
 ### Notifications
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
