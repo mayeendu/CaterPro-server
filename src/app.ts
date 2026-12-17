@@ -6,6 +6,8 @@ import usersRouter from "./routes/users.js";
 import categoriesRouter from "./routes/categories.js";
 import packagesRouter from "./routes/packages.js";
 import uploadsRouter from "./routes/uploads.js";
+import bookingsRouter from "./routes/bookings.js";
+import notificationsRouter from "./routes/notifications.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -26,6 +28,8 @@ app.use("/api/users", usersRouter);
 app.use("/api/categories", categoriesRouter);
 app.use("/api/packages", packagesRouter);
 app.use("/api/uploads", uploadsRouter);
+app.use("/api/bookings", bookingsRouter);
+app.use("/api/notifications", notificationsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

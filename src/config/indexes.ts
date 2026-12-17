@@ -10,5 +10,9 @@ export async function ensureIndexes(db: Db) {
       .collection("packages")
       .createIndex({ isDeleted: 1, isAvailable: 1, hiddenByAdmin: 1, categoryId: 1, pricePerPerson: 1 }),
     db.collection("packages").createIndex({ managerId: 1, isDeleted: 1, updatedAt: -1 }),
+    db.collection("bookings").createIndex({ customerId: 1, createdAt: -1 }),
+    db.collection("bookings").createIndex({ managerId: 1, status: 1, eventDate: 1 }),
+    db.collection("bookings").createIndex({ customerId: 1, packageId: 1, eventDate: 1, status: 1 }),
+    db.collection("notifications").createIndex({ userId: 1, createdAt: -1 }),
   ]);
 }
