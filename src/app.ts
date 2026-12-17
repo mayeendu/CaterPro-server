@@ -8,6 +8,7 @@ import packagesRouter from "./routes/packages.js";
 import uploadsRouter from "./routes/uploads.js";
 import bookingsRouter from "./routes/bookings.js";
 import notificationsRouter from "./routes/notifications.js";
+import paymentsRouter, { stripeWebhook } from "./routes/payments.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -18,6 +19,8 @@ app.use(
     credentials: true,
   })
 );
+// Stripe signs the raw body, so the webhook must be read before express.json() parses it.
+app.post("/api/payments/webhook", express.raw({ type: "application/json", limit: "1mb" }), stripeWebhook);
 app.use(express.json());
 
 app.get("/", (_req, res) => {
@@ -30,6 +33,7 @@ app.use("/api/packages", packagesRouter);
 app.use("/api/uploads", uploadsRouter);
 app.use("/api/bookings", bookingsRouter);
 app.use("/api/notifications", notificationsRouter);
+app.use("/api/payments", paymentsRouter);
 
 app.use(notFound);
 app.use(errorHandler);
