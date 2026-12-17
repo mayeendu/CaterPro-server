@@ -36,5 +36,7 @@ export async function ensureIndexes(db: Db) {
     db.collection("reviews").createIndex({ packageId: 1, createdAt: -1 }),
     db.collection("reviews").createIndex({ rating: 1, createdAt: -1 }),
     db.collection("contactMessages").createIndex({ createdAt: -1 }),
+    db.collection("wishlists").createIndex({ userId: 1, packageId: 1 }, { unique: true }),
+    db.collection("wishlists").createIndex({ userId: 1, createdAt: -1 }),
   ]);
 }

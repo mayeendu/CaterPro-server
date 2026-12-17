@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { ObjectId, type Document } from "mongodb";
 import { getDB } from "../config/db.js";
-import { PUBLIC_PACKAGE_MATCH } from "../constants/filters.js";
+import { PUBLIC_PACKAGE_MATCH, PACKAGE_CARD_STAGES } from "../constants/filters.js";
 import { optionalAuth, requireRole, verifyToken, type AuthUser } from "../middleware/auth.js";
 import { ApiError } from "../middleware/errorHandler.js";
 import { managePackageQuery, packageSchema, publicPackageQuery } from "../validation/catalog.js";
@@ -12,26 +12,6 @@ const router = Router();
 const packages = () => getDB().collection("packages");
 const NOT_FOUND = "Package not found";
 
-// Fields a package card needs, plus its category and manager.
-const cardStages: Document[] = [
-  { $lookup: { from: "categories", localField: "categoryId", foreignField: "_id", as: "category" } },
-  {
-    $project: {
-      name: 1,
-      description: 1,
-      image: { $first: "$images" },
-      pricePerPerson: 1,
-      minGuests: 1,
-      isAvailable: 1,
-      hiddenByAdmin: 1,
-      menuCount: { $size: "$menuItems" },
-      category: { $let: { vars: { c: { $first: "$category" } }, in: { _id: "$$c._id", name: "$$c.name", icon: "$$c.icon" } } },
-      manager: 1,
-      createdAt: 1,
-      updatedAt: 1,
-    },
-  },
-];
 
 // Joins the manager's name and status; used to drop packages of deactivated managers.
 const managerLookup: Document[] = [
@@ -56,7 +36,7 @@ async function paginate(match: Document, sort: Document, page: number, limit: nu
       ...extra,
       {
         $facet: {
-          items: [{ $sort: sort }, { $skip: (page - 1) * limit }, { $limit: limit }, ...cardStages],
+          items: [{ $sort: sort }, { $skip: (page - 1) * limit }, { $limit: limit }, ...PACKAGE_CARD_STAGES],
           total: [{ $count: "n" }],
         },
       },
@@ -111,7 +91,7 @@ router.get("/featured", async (_req, res) => {
       { $set: { bookingCount: { $ifNull: [{ $first: "$booked.n" }, 0] } } },
       { $sort: { bookingCount: -1, createdAt: -1, _id: 1 } },
       { $limit: 6 },
-      ...cardStages,
+      ...PACKAGE_CARD_STAGES,
     ])
     .toArray();
   res.json({ success: true, data: items });
