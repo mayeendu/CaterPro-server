@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getDB } from "../config/db.js";
-import { PUBLIC_PACKAGE_MATCH } from "../constants/filters.js";
+import { ACTIVE_MANAGER_STAGES, PUBLIC_PACKAGE_MATCH } from "../constants/filters.js";
 import { requireRole, verifyToken } from "../middleware/auth.js";
 import { ApiError } from "../middleware/errorHandler.js";
 import { categorySchema } from "../validation/catalog.js";
@@ -21,6 +21,7 @@ router.get("/", async (_req, res) => {
           let: { id: "$_id" },
           pipeline: [
             { $match: { $expr: { $eq: ["$categoryId", "$$id"] }, ...PUBLIC_PACKAGE_MATCH } },
+            ...ACTIVE_MANAGER_STAGES,
             { $count: "n" },
           ],
           as: "counts",

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { ObjectId, type Document } from "mongodb";
 import { getDB } from "../config/db.js";
+import { ACTIVE_MANAGER_STAGES, PUBLIC_PACKAGE_MATCH } from "../constants/filters.js";
 import { OWING_PAYMENT_STATUSES } from "../constants/payments.js";
 import { verifyToken, type AuthUser } from "../middleware/auth.js";
 
@@ -8,6 +9,34 @@ const router = Router();
 const TZ = "Asia/Dhaka";
 const IN_PROGRESS = ["confirmed", "preparation", "in_progress"];
 const CLOSED = ["cancelled", "rejected"];
+
+// Public numbers for the home and About pages. Registered before the sign-in check below.
+router.get("/public", async (_req, res) => {
+  const db = getDB();
+  const [packages, caterers, categories, completedEvents, rating] = await Promise.all([
+    db
+      .collection("packages")
+      .aggregate([{ $match: PUBLIC_PACKAGE_MATCH }, ...ACTIVE_MANAGER_STAGES, { $count: "n" }])
+      .toArray()
+      .then((r) => r[0]?.n ?? 0),
+    db.collection("user").countDocuments({ role: "manager", status: { $ne: "inactive" } }),
+    db.collection("categories").countDocuments(),
+    db.collection("bookings").countDocuments({ status: "completed" }),
+    db.collection("reviews").aggregate([{ $group: { _id: null, average: { $avg: "$rating" }, count: { $sum: 1 } } }]).toArray(),
+  ]);
+  res.set("Cache-Control", "public, max-age=300");
+  res.json({
+    success: true,
+    data: {
+      packages,
+      caterers,
+      categories,
+      completedEvents,
+      reviews: rating[0]?.count ?? 0,
+      averageRating: rating[0] ? Math.round(rating[0].average * 10) / 10 : null,
+    },
+  });
+});
 
 router.use(verifyToken);
 

@@ -92,6 +92,31 @@ router.get("/", async (req, res) => {
   res.json({ success: true, data });
 });
 
+// Home page: the most booked public packages (cancelled and rejected requests don't count), newest first on a tie.
+router.get("/featured", async (_req, res) => {
+  const items = await packages()
+    .aggregate([
+      { $match: PUBLIC_PACKAGE_MATCH },
+      ...managerLookup,
+      { $match: { "manager.status": { $ne: "inactive" } } },
+      {
+        $lookup: {
+          from: "bookings",
+          localField: "_id",
+          foreignField: "packageId",
+          pipeline: [{ $match: { status: { $nin: ["cancelled", "rejected"] } } }, { $count: "n" }],
+          as: "booked",
+        },
+      },
+      { $set: { bookingCount: { $ifNull: [{ $first: "$booked.n" }, 0] } } },
+      { $sort: { bookingCount: -1, createdAt: -1, _id: 1 } },
+      { $limit: 6 },
+      ...cardStages,
+    ])
+    .toArray();
+  res.json({ success: true, data: items });
+});
+
 // Dashboard list: managers see their own packages, admins see everyone's (hidden ones included).
 router.get("/manage", verifyToken, requireRole("manager", "admin"), async (req, res) => {
   const q = parse(managePackageQuery, req.query);
@@ -152,7 +177,14 @@ router.get("/:id", optionalAuth, async (req, res) => {
   const isPublic = pkg.isAvailable && !pkg.hiddenByAdmin && pkg.manager?.status !== "inactive";
   if (!isPublic && !canSeeAll) throw new ApiError(404, NOT_FOUND);
 
-  res.json({ success: true, data: { ...pkg, isPublic } });
+  const [rating] = await getDB()
+    .collection("reviews")
+    .aggregate([{ $match: { packageId: _id } }, { $group: { _id: null, average: { $avg: "$rating" }, count: { $sum: 1 } } }])
+    .toArray();
+  res.json({
+    success: true,
+    data: { ...pkg, isPublic, rating: { average: rating ? Math.round(rating.average * 10) / 10 : null, count: rating?.count ?? 0 } },
+  });
 });
 
 async function assertCategoryExists(categoryId: string) {
