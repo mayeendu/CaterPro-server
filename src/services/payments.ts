@@ -74,13 +74,13 @@ async function markPaid(tx: WithId<Document>, session: Stripe.Checkout.Session):
       title: "Payment successful",
       message: `We received ${bdt(tx.amount)} for ${tx.packageName}. Transaction ${tx.transactionId}.`,
       link: `/dashboard/customer/bookings/${tx.bookingId}`,
-    }),
+    }, { subject: `Payment received: ${tx.packageName}`, lines: ["Keep this email as your receipt. You can also find it under Payment history."], actionLabel: "View booking" }),
     notify([tx.managerId], {
       type: "payment_received",
       title: "Payment received",
       message: `${bdt(tx.amount)} was paid for ${tx.packageName}. Transaction ${tx.transactionId}.`,
       link: `/dashboard/manager/payments?tx=${tx._id}`,
-    }),
+    }, { subject: `Payment received for ${tx.packageName}`, actionLabel: "View payment" }),
   ]);
   return "paid";
 }

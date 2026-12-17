@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDB } from "../config/db.js";
+import { sendEmail } from "./email.js";
 
 export type NotificationType =
   | "booking_requested"
@@ -23,8 +24,17 @@ export interface NewNotification {
   link?: string;
 }
 
+// Also send the notification by email: subject, extra lines under the message, and the button label.
+export interface EmailOptions {
+  subject: string;
+  lines?: string[];
+  actionLabel?: string;
+}
+
+const toId = (id: ObjectId | string) => (typeof id === "string" ? new ObjectId(id) : id);
+
 // Saves in-app notifications. A failure here must never undo the action that caused it.
-export async function notify(userIds: (ObjectId | string)[], notification: NewNotification) {
+export async function notify(userIds: (ObjectId | string)[], notification: NewNotification, email?: EmailOptions) {
   if (userIds.length === 0) return;
   const now = new Date();
   try {
@@ -32,7 +42,7 @@ export async function notify(userIds: (ObjectId | string)[], notification: NewNo
       .collection("notifications")
       .insertMany(
         userIds.map((id) => ({
-          userId: typeof id === "string" ? new ObjectId(id) : id,
+          userId: toId(id),
           ...notification,
           link: notification.link ?? null,
           read: false,
@@ -41,5 +51,29 @@ export async function notify(userIds: (ObjectId | string)[], notification: NewNo
       );
   } catch (err) {
     console.error("Failed to save notification", err);
+  }
+  // Emails go out in the background so a slow mail server never delays the response.
+  if (email) void emailUsers(userIds.map(toId), notification, email);
+}
+
+export async function emailUsers(userIds: ObjectId[], notification: NewNotification, email: EmailOptions) {
+  try {
+    const users = await getDB()
+      .collection("user")
+      .find({ _id: { $in: userIds }, status: { $ne: "inactive" } }, { projection: { name: 1, email: 1 } })
+      .toArray();
+    await Promise.all(
+      users.map((u) =>
+        sendEmail({
+          to: u.email,
+          subject: email.subject,
+          greeting: `Hi ${String(u.name ?? "").split(" ")[0] || "there"},`,
+          lines: [notification.message, ...(email.lines ?? [])],
+          action: notification.link ? { label: email.actionLabel ?? "Open in CaterPro", path: notification.link } : undefined,
+        })
+      )
+    );
+  } catch (err) {
+    console.error("Failed to send notification emails", err);
   }
 }

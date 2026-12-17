@@ -26,6 +26,13 @@ export const env = {
   geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.8-flash",
   // Only for local testing against a fake Gemini server
   geminiApiBase: process.env.GEMINI_API_BASE ?? "",
+  // Email is optional: without SMTP_HOST, notifications stay in the app only.
+  smtpHost: process.env.SMTP_HOST ?? "",
+  smtpPort: Number(process.env.SMTP_PORT ?? 587),
+  smtpSecure: process.env.SMTP_SECURE === "true",
+  smtpUser: process.env.SMTP_USER ?? "",
+  smtpPass: process.env.SMTP_PASS ?? "",
+  mailFrom: process.env.MAIL_FROM ?? "CaterPro <no-reply@caterpro.com>",
 };
 
 // Where Stripe sends customers back to. The first CLIENT_URL is the main site.
