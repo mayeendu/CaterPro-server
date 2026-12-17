@@ -63,8 +63,9 @@ Protected routes need `Authorization: Bearer <JWT>`, where the JWT comes from Be
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
 | GET | `/api/packages` | Anyone | `search`, `category`, `minPrice`, `maxPrice`, `sort` (`newest`, `price_asc`, `price_desc`), `page`, `limit` (max 24) |
+| GET | `/api/packages/featured` | Anyone | Up to 6 public packages, most booked first (cancelled and rejected bookings don't count), then newest |
 | GET | `/api/packages/manage` | Manager, admin | Managers get their own; admins get all. `search`, `category`, `status`, `manager`, `page`, `limit` |
-| GET | `/api/packages/:id` | Anyone | Owners and admins also see unavailable or hidden packages |
+| GET | `/api/packages/:id` | Anyone | Includes `rating: { average, count }`. Owners and admins also see unavailable or hidden packages |
 | POST | `/api/packages` | Manager | Full package with `menuItems` |
 | PATCH | `/api/packages/:id` | Owner, admin | Replaces the package details and menu |
 | PATCH | `/api/packages/:id/availability` | Owner, admin | `{ "isAvailable": boolean }` |
@@ -107,6 +108,7 @@ All routes except the webhook need a signed-in user. Lists, summary and details 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
 | GET | `/api/stats/overview` | Signed in | Shaped by role. Customer: booking totals, amount paid, awaiting payment, recent bookings. Manager: package, request, event and revenue totals, 12-month revenue, status distribution, popular packages, upcoming events. Admin: platform totals plus bookings per caterer. All computed with MongoDB aggregation (`$facet`, `$group`, `$lookup`); months are in Asia/Dhaka time |
+| GET | `/api/stats/public` | Anyone | `{ packages, caterers, categories, completedEvents, reviews, averageRating }` for the home and About pages. Cached for 5 minutes |
 
 ### Admin users
 Admin only.
@@ -128,6 +130,21 @@ Admin only.
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
 | POST | `/api/assistant/chat` | Anyone | `{ messages: [{ role: "user" \| "assistant", text }] }`, last one from the user, at most 1000 characters. Uses the last 12 messages. Returns `{ text, packages }` |
+
+### Reviews
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/reviews?packageId=` | Anyone | `page`, `limit` (max 20). Returns items plus `average`, `byRating` and `total` |
+| GET | `/api/reviews/featured` | Anyone | Up to 6 recent 4 and 5 star reviews for the home page testimonials |
+| POST | `/api/reviews` | Customer | `{ bookingId, rating 1-5, comment 10-600 }`. Only for the customer's own booking once it is completed and paid; one review per booking. Notifies the caterer |
+| DELETE | `/api/reviews/:id` | Admin | Removes a review |
+
+Reviews by deactivated accounts are not shown. Booking details include `review` and `canReview`.
+
+### Contact
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/api/contact` | Anyone | `{ name, email, phone?, topic: general \| booking \| partner \| feedback, message }`. Saved to `contactMessages` and sent to admins as a notification. 5 messages per hour per IP |
 
 ### Notifications
 | Method | Path | Who | Notes |
