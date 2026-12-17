@@ -16,4 +16,5 @@ export const env = {
     .map((url) => url.trim())
     .filter(Boolean),
   betterAuthUrl: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
+  imgbbApiKey: process.env.IMGBB_API_KEY ?? "",
 };
