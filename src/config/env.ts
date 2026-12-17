@@ -17,4 +17,12 @@ export const env = {
     .filter(Boolean),
   betterAuthUrl: process.env.BETTER_AUTH_URL ?? "http://localhost:3000",
   imgbbApiKey: process.env.IMGBB_API_KEY ?? "",
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY ?? "",
+  stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
+  stripeCurrency: (process.env.STRIPE_CURRENCY ?? "bdt").toLowerCase(),
+  // Only for local testing against stripe-mock or a fake server, e.g. http://localhost:12111
+  stripeApiBase: process.env.STRIPE_API_BASE ?? "",
 };
+
+// Where Stripe sends customers back to. The first CLIENT_URL is the main site.
+export const clientUrl = env.clientUrls[0] ?? "http://localhost:3000";
