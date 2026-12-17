@@ -11,6 +11,8 @@ import notificationsRouter from "./routes/notifications.js";
 import paymentsRouter, { stripeWebhook } from "./routes/payments.js";
 import statsRouter from "./routes/stats.js";
 import assistantRouter from "./routes/assistant.js";
+import reviewsRouter from "./routes/reviews.js";
+import contactRouter from "./routes/contact.js";
 import adminRouter from "./routes/admin.js";
 import managerProfileRouter from "./routes/managerProfile.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
@@ -42,6 +44,8 @@ app.use("/api/notifications", notificationsRouter);
 app.use("/api/payments", paymentsRouter);
 app.use("/api/stats", statsRouter);
 app.use("/api/assistant", assistantRouter);
+app.use("/api/reviews", reviewsRouter);
+app.use("/api/contact", contactRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/manager-profile", managerProfileRouter);
 
