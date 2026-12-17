@@ -57,3 +57,22 @@ manager account is active.
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
 | POST | `/api/uploads/image` | Signed in | `multipart/form-data` field `image`, JPG/PNG/WebP/GIF up to 2 MB; returns `{ url }` |
+
+### Bookings
+All routes need a signed-in user. Lists and details are scoped: customers see their own bookings, managers the bookings for
+their packages, admins all. A booking outside your scope is a 404.
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/api/bookings` | Customer | `packageId, eventType, eventDate (YYYY-MM-DD), location, guestCount, specialInstructions?`. The total is price per person × guests from the database; any amount sent is ignored |
+| GET | `/api/bookings` | Signed in | `status` (comma list), `paymentStatus`, `awaitingPayment`, `search`, `manager` (admin), `from`/`to`, `sort` newest/event_asc/event_desc, `page`, `limit` ≤ 50 |
+| GET | `/api/bookings/:id` | Signed in | Adds `allowedTransitions`, `canCancel` and `awaitingPayment` for the caller |
+| PATCH | `/api/bookings/:id/status` | Manager (owner) | `{ status, note? }`: confirmed or rejected from pending, then preparation, in_progress, completed. Never sets payment |
+| PATCH | `/api/bookings/:id/cancel` | Customer (pending only), admin (any active) | `{ reason? }` |
+
+### Notifications
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/notifications` | Signed in | Newest first, `limit` (default 15); returns `{ items, unread }` |
+| PATCH | `/api/notifications/:id/read` | Signed in | Own notifications only |
+| PATCH | `/api/notifications/read-all` | Signed in | |
