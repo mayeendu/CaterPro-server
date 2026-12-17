@@ -10,11 +10,14 @@ import bookingsRouter from "./routes/bookings.js";
 import notificationsRouter from "./routes/notifications.js";
 import paymentsRouter, { stripeWebhook } from "./routes/payments.js";
 import statsRouter from "./routes/stats.js";
+import assistantRouter from "./routes/assistant.js";
 import adminRouter from "./routes/admin.js";
 import managerProfileRouter from "./routes/managerProfile.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
+// Behind one proxy in production (Vercel), so req.ip is the visitor, not the proxy. Used by the rate limiter.
+app.set("trust proxy", 1);
 
 app.use(
   cors({
@@ -38,6 +41,7 @@ app.use("/api/bookings", bookingsRouter);
 app.use("/api/notifications", notificationsRouter);
 app.use("/api/payments", paymentsRouter);
 app.use("/api/stats", statsRouter);
+app.use("/api/assistant", assistantRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/manager-profile", managerProfileRouter);
 
