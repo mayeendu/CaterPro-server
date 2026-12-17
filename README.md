@@ -30,6 +30,15 @@ Payments are verified on the server twice over: the success page asks the API, w
 same. Either one settles the payment, and only once. Charges are in BDT by default (`STRIPE_CURRENCY`). One online
 payment can be at most ৳9,99,999 (Stripe's 8-digit limit), so bookings above that are refused when they are made.
 
+### CaterPro Assistant (Gemini)
+Put a key from Google AI Studio in `GEMINI_API_KEY`. The model is `gemini-3.8-flash` unless `GEMINI_MODEL` says
+otherwise. Without a key, `POST /api/assistant/chat` answers 503 and the rest of the site works as normal.
+
+The key stays on this server. Gemini never sees the database directly: it calls two tools, `search_packages` and
+`get_package_details`, which return only bookable packages (available, not hidden, caterer active). Totals for a guest
+count are worked out here, not by the model, and the package cards sent to the browser come from the database and only for
+packages the reply names. The endpoint allows 30 messages per visitor every 10 minutes.
+
 ## Scripts
 | Script | What it does |
 | --- | --- |
@@ -114,6 +123,11 @@ Admin only.
 | --- | --- | --- | --- |
 | GET | `/api/manager-profile/me` | Manager | `null` until saved |
 | PUT | `/api/manager-profile/me` | Manager | `{ businessName, description, phone, address, image }`. Shown on packages and bookings |
+
+### Assistant
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| POST | `/api/assistant/chat` | Anyone | `{ messages: [{ role: "user" \| "assistant", text }] }`, last one from the user, at most 1000 characters. Uses the last 12 messages. Returns `{ text, packages }` |
 
 ### Notifications
 | Method | Path | Who | Notes |
