@@ -9,7 +9,9 @@ export type NotificationType =
   | "booking_cancelled"
   | "booking_progress"
   | "booking_completed"
-  | "payment_success";
+  | "payment_success"
+  | "payment_received"
+  | "payment_refunded";
 
 export interface NewNotification {
   type: NotificationType;
