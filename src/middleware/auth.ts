@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import { createRemoteJWKSet, jwtVerify, errors as joseErrors } from "jose";
 import { ObjectId } from "mongodb";
 import { env } from "../config/env.js";
@@ -21,7 +21,7 @@ export interface AuthUser {
 const JWKS = createRemoteJWKSet(new URL("/api/auth/jwks", env.betterAuthUrl));
 
 // Verifies the BetterAuth JWT, then loads the user from the database so role and status are always current.
-export const verifyToken: RequestHandler = async (req, _res, next) => {
+async function authenticate(req: Request): Promise<AuthUser> {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) throw new ApiError(401, "Authentication required");
 
@@ -42,7 +42,7 @@ export const verifyToken: RequestHandler = async (req, _res, next) => {
   if (!user) throw new ApiError(401, "Account not found");
   if (user.status === "inactive") throw new ApiError(403, "Your account has been deactivated");
 
-  req.user = {
+  return {
     id: user._id.toString(),
     email: user.email,
     name: user.name,
@@ -50,6 +50,16 @@ export const verifyToken: RequestHandler = async (req, _res, next) => {
     status: user.status ?? "active",
     image: user.image ?? null,
   };
+}
+
+export const verifyToken: RequestHandler = async (req, _res, next) => {
+  req.user = await authenticate(req);
+  next();
+};
+
+// For public routes that show more to signed-in owners or admins. A missing token is fine; a bad one is not.
+export const optionalAuth: RequestHandler = async (req, _res, next) => {
+  if (req.headers.authorization) req.user = await authenticate(req);
   next();
 };
 
