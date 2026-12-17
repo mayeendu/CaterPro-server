@@ -4,15 +4,23 @@ import { ensureIndexes } from "./indexes.js";
 
 const client = new MongoClient(env.mongoUri);
 let db: Db | null = null;
+let connecting: Promise<Db> | null = null;
 
-// Reuses one connection, which also suits serverless hosting.
-export async function connectDB(): Promise<Db> {
-  if (db) return db;
-  await client.connect();
-  const database = client.db(env.dbName);
-  await ensureIndexes(database);
-  db = database;
-  return db;
+// Connects once and reuses the connection. Concurrent first requests share one attempt, which suits
+// serverless hosting where each new instance connects on its first request. A failed attempt is retried next time.
+export function connectDB(): Promise<Db> {
+  if (db) return Promise.resolve(db);
+  connecting ??= (async () => {
+    await client.connect();
+    const database = client.db(env.dbName);
+    await ensureIndexes(database);
+    db = database;
+    return database;
+  })().catch((error: unknown) => {
+    connecting = null;
+    throw error;
+  });
+  return connecting;
 }
 
 export function getDB(): Db {

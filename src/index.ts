@@ -2,7 +2,9 @@ import app from "./app.js";
 import { connectDB } from "./config/db.js";
 import { env } from "./config/env.js";
 
-async function start() {
+// On Vercel the default export is the request handler and app.ts connects on the first request.
+// Everywhere else (locally, Render, Railway) this file starts a normal long-running server.
+if (!process.env.VERCEL) {
   try {
     await connectDB();
     console.log("MongoDB connected");
@@ -15,4 +17,4 @@ async function start() {
   }
 }
 
-start();
+export default app;

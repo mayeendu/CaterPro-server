@@ -52,8 +52,11 @@ export async function notify(userIds: (ObjectId | string)[], notification: NewNo
   } catch (err) {
     console.error("Failed to save notification", err);
   }
-  // Emails go out in the background so a slow mail server never delays the response.
-  if (email) void emailUsers(userIds.map(toId), notification, email);
+  if (!email) return;
+  // Locally and on long-running hosts, emails go out in the background so a slow mail server never delays the
+  // response. Serverless functions may be paused once they answer, so there the email is sent first.
+  const sending = emailUsers(userIds.map(toId), notification, email);
+  if (process.env.VERCEL) await sending;
 }
 
 export async function emailUsers(userIds: ObjectId[], notification: NewNotification, email: EmailOptions) {

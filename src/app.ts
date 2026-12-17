@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import { connectDB } from "./config/db.js";
 import { env } from "./config/env.js";
 import healthRouter from "./routes/health.js";
 import usersRouter from "./routes/users.js";
@@ -30,6 +31,11 @@ app.use(
     exposedHeaders: ["Content-Disposition"],
   })
 );
+// Every request needs the database. On serverless hosts a fresh instance connects here, on its first request.
+app.use(async (_req, _res, next) => {
+  await connectDB();
+  next();
+});
 // Stripe signs the raw body, so the webhook must be read before express.json() parses it.
 app.post("/api/payments/webhook", express.raw({ type: "application/json", limit: "1mb" }), stripeWebhook);
 app.use(express.json());
