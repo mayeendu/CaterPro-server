@@ -78,13 +78,27 @@ router.post("/checkout", requireRole("customer"), async (req, res) => {
   const open = await transactions().findOne({ bookingId: booking._id, status: "pending" });
   if (open) {
     if (!open.stripeSessionId) throw new ApiError(409, "A payment is already starting for this booking. Try again in a moment.");
-    const session = await stripe.checkout.sessions.retrieve(open.stripeSessionId);
-    if (session.status === "open" && session.url) {
-      return res.json({ success: true, data: { url: session.url, transactionId: open.transactionId } });
+    const session = await stripe.checkout.sessions.retrieve(open.stripeSessionId).catch(async (err: unknown) => {
+      // Stripe doesn't know the session, e.g. after the secret key was switched to another Stripe account.
+      // Nothing can have been paid through it on this account, so drop it and start a new checkout below.
+      if ((err as { code?: string }).code === "resource_missing") {
+        await transactions().updateOne(
+          { _id: open._id, status: "pending" },
+          { $set: { status: "failed", failureReason: "Stripe no longer has this payment page", updatedAt: new Date() } }
+        );
+        return null;
+      }
+      console.error("Stripe checkout lookup failed", err);
+      throw new ApiError(502, "We couldn't reach the payment service. Please try again.");
+    });
+    if (session) {
+      if (session.status === "open" && session.url) {
+        return res.json({ success: true, data: { url: session.url, transactionId: open.transactionId } });
+      }
+      const outcome = await settleSession(session);
+      if (outcome === "paid") throw new ApiError(409, "This booking is already paid");
+      if (outcome === "pending") throw new ApiError(409, "Your last payment is still being processed. Check back shortly.");
     }
-    const outcome = await settleSession(session);
-    if (outcome === "paid") throw new ApiError(409, "This booking is already paid");
-    if (outcome === "pending") throw new ApiError(409, "Your last payment is still being processed. Check back shortly.");
   }
 
   const now = new Date();
