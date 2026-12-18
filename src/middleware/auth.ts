@@ -17,6 +17,16 @@ export interface AuthUser {
   image?: string | null;
 }
 
+// Adds req.user. Declared here, not in a separate .d.ts, because builds that start from the entry file (Vercel) only
+// see types reachable through imports, and every route that reads req.user imports this module.
+declare global {
+  namespace Express {
+    interface Request {
+      user?: AuthUser;
+    }
+  }
+}
+
 // BetterAuth publishes its public signing keys here; jose caches them.
 const JWKS = createRemoteJWKSet(new URL("/api/auth/jwks", env.betterAuthUrl));
 
