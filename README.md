@@ -117,12 +117,14 @@ their packages, admins all. A booking outside your scope is a 404.
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
 | POST | `/api/bookings` | Customer | `packageId, eventType, eventDate (YYYY-MM-DD), location, guestCount, specialInstructions?`. The total is price per person × guests from the database; any amount sent is ignored |
-| GET | `/api/bookings` | Signed in | `status` (comma list), `paymentStatus`, `awaitingPayment`, `search`, `manager` (admin), `from`/`to`, `sort` newest/event_asc/event_desc, `page`, `limit` ≤ 50 |
+| GET | `/api/bookings` | Signed in | `status` (comma list), `paymentStatus`, `awaitingPayment`, `search`, `manager` (admin), `issues` open/any (reported problems), `from`/`to`, `sort` newest/event_asc/event_desc, `page`, `limit` ≤ 50 |
 | GET | `/api/bookings/calendar` | Manager, admin | `from`, `to` (YYYY-MM-DD, at most 45 days apart). Accepted bookings (confirmed to completed) by event date; managers see their own |
 | GET | `/api/bookings/:id` | Signed in | Adds `allowedTransitions`, `canCancel` and `awaitingPayment` for the caller |
 | GET | `/api/bookings/:id/quotation` | Signed in | PDF quotation once the caterer has accepted the booking (409 before). Same visibility as the booking |
 | PATCH | `/api/bookings/:id/status` | Manager (owner) | `{ status, note? }`: confirmed or rejected from pending, then preparation, in_progress, completed. Never sets payment |
 | PATCH | `/api/bookings/:id/cancel` | Customer (pending only), admin (any active) | `{ reason? }` |
+| POST | `/api/bookings/:id/issues` | Customer, manager (own booking) | `{ reason, message }`: reports a problem; admins are notified. One open report per person per booking. Each person sees only their own reports |
+| PATCH | `/api/bookings/:id/issues/:issueId/resolve` | Admin | `{ resolution }`: closes the report and notifies the reporter |
 
 ### Payments
 All routes except the webhook need a signed-in user. Lists, summary and details are scoped like bookings.
