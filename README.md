@@ -3,9 +3,9 @@
 REST API for **CaterPro**, a catering service management platform that connects customers with catering businesses. The
 web client is [CaterPro-client](https://github.com/mayeendu/CaterPro-client).
 
-**Live API:** _add the deployed API URL here_
+**Live API:** https://caterpro-api.vercel.app
 
-**Live site:** _add the deployed site URL here_
+**Live site:** https://caterpro-seven.vercel.app
 
 ## Key features
 - Packages, categories and menus with public search, filters, sorting and pagination.
