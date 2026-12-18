@@ -15,7 +15,9 @@ export type NotificationType =
   | "payment_refunded"
   | "role_changed"
   | "review_received"
-  | "contact_message";
+  | "contact_message"
+  | "booking_issue_reported"
+  | "booking_issue_resolved";
 
 export interface NewNotification {
   type: NotificationType;

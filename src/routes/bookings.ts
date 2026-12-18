@@ -3,6 +3,7 @@ import { ObjectId, type Document } from "mongodb";
 import { getDB } from "../config/db.js";
 import {
   ACTIVE_STATUSES,
+  ISSUE_REASON_LABELS,
   MANAGER_TRANSITIONS,
   STATUS_LABELS,
   type BookingStatus,
@@ -15,7 +16,15 @@ import { notify } from "../services/notifications.js";
 import { QUOTATION_STATUSES, quotationNumber, renderQuotation } from "../services/quotation.js";
 import { dayToDate, todayInDhaka } from "../utils/dates.js";
 import { escapeRegex, parse, toObjectId } from "../utils/validate.js";
-import { bookingListQuery, calendarQuery, cancelSchema, createBookingSchema, statusUpdateSchema } from "../validation/bookings.js";
+import {
+  bookingListQuery,
+  calendarQuery,
+  cancelSchema,
+  createBookingSchema,
+  reportIssueSchema,
+  resolveIssueSchema,
+  statusUpdateSchema,
+} from "../validation/bookings.js";
 
 const router = Router();
 const bookings = () => getDB().collection("bookings");
@@ -134,6 +143,8 @@ router.get("/", async (req, res) => {
   if (q.paymentStatus) match.paymentStatus = q.paymentStatus;
   if (q.awaitingPayment === "true") Object.assign(match, { status: "completed", paymentStatus: { $in: OWING_PAYMENT_STATUSES } });
   if (q.manager && user.role === "admin") match.managerId = new ObjectId(q.manager);
+  if (q.issues === "open") match["issues.status"] = "open";
+  if (q.issues === "any") match["issues.0"] = { $exists: true };
   if (q.from || q.to) {
     match.eventDate = { ...(q.from && { $gte: dayToDate(q.from) }), ...(q.to && { $lte: dayToDate(q.to) }) };
   }
@@ -156,6 +167,7 @@ router.get("/", async (req, res) => {
       { $match: match },
       ...personLookup("customerId", "customer"),
       ...personLookup("managerId", "manager"),
+      ...ownIssuesOnly(user),
       ...searchMatch,
       {
         $facet: {
@@ -186,6 +198,23 @@ router.get("/", async (req, res) => {
   });
 });
 
+// Customers and caterers see only the problems they reported themselves; admins see every report.
+function ownIssuesOnly(user: AuthUser): Document[] {
+  if (user.role === "admin") return [];
+  return [
+    {
+      $set: {
+        issues: {
+          $filter: { input: { $ifNull: ["$issues", []] }, cond: { $eq: ["$$this.reportedBy", new ObjectId(user.id)] } },
+        },
+      },
+    },
+  ];
+}
+
+const hasOpenIssue = (booking: Document, user: AuthUser) =>
+  (booking.issues ?? []).some((i: Document) => i.status === "open" && String(i.reportedBy) === user.id);
+
 // Loads a booking the user may see, or answers 404 (also for other people's bookings).
 async function loadVisible(id: unknown, user: AuthUser) {
   const booking = await bookings().findOne({ _id: toObjectId(id, NOT_FOUND), ...scopeFor(user) });
@@ -212,6 +241,7 @@ async function loadDetail(id: unknown, user: AuthUser) {
           },
         },
       },
+      ...ownIssuesOnly(user),
       // Customers contact the caterer through the business details, not the manager's personal email.
       ...(user.role === "customer" ? [{ $project: { "manager.email": 0 } }] : []),
     ])
@@ -263,6 +293,7 @@ router.get("/:id", async (req, res) => {
       awaitingPayment: status === "completed" && OWING_PAYMENT_STATUSES.includes(booking.paymentStatus),
       review,
       canReview: user.role === "customer" && status === "completed" && booking.paymentStatus === "paid" && !review,
+      canReportIssue: (user.role === "customer" || user.role === "manager") && !hasOpenIssue(booking, user),
     },
   });
 });
@@ -369,6 +400,84 @@ router.patch("/:id/cancel", requireRole("customer", "admin"), async (req, res) =
     ]);
   }
   res.json({ success: true, data: { _id: booking._id, status: "cancelled" } });
+});
+
+// A customer or caterer reports a problem with one of their bookings. Admins are notified and resolve it.
+router.post("/:id/issues", requireRole("customer", "manager"), async (req, res) => {
+  const user = req.user!;
+  const booking = await loadVisible(req.params.id, user);
+  const { reason, message } = parse(reportIssueSchema, req.body);
+  if (hasOpenIssue(booking, user)) {
+    throw new ApiError(409, "You already reported a problem with this booking. CaterPro will reply soon.");
+  }
+
+  const issue = {
+    _id: new ObjectId(),
+    reason,
+    message,
+    status: "open",
+    reportedBy: new ObjectId(user.id),
+    reporterRole: user.role,
+    reportedAt: new Date(),
+  };
+  await bookings().updateOne({ _id: booking._id }, { $push: { issues: issue } as Document, $set: { updatedAt: new Date() } });
+
+  const admins = await getDB()
+    .collection("user")
+    .find({ role: "admin", status: { $ne: "inactive" } }, { projection: { _id: 1 } })
+    .toArray();
+  const who = user.role === "customer" ? "A customer" : "A caterer";
+  await notify(admins.map((a) => a._id), {
+    type: "booking_issue_reported",
+    title: `Booking problem reported: ${ISSUE_REASON_LABELS[reason]}`,
+    message: `${who} (${user.name}) reported a problem with ${booking.packageSnapshot.name}: ${message.slice(0, 140)}${message.length > 140 ? "…" : ""}`,
+    link: `/dashboard/admin/bookings/${booking._id}`,
+  });
+
+  res.status(201).json({ success: true, data: issue, message: "Thanks. CaterPro will look into it and reply here." });
+});
+
+// An admin closes a report with a note on what was done. The person who reported it is told.
+router.patch("/:id/issues/:issueId/resolve", requireRole("admin"), async (req, res) => {
+  const user = req.user!;
+  const bookingId = toObjectId(req.params.id, NOT_FOUND);
+  const issueId = toObjectId(req.params.issueId, "Report not found");
+  const { resolution } = parse(resolveIssueSchema, req.body);
+
+  const booking = await bookings().findOne({ _id: bookingId });
+  if (!booking) throw new ApiError(404, NOT_FOUND);
+  const issue = (booking.issues ?? []).find((i: Document) => String(i._id) === String(issueId));
+  if (!issue) throw new ApiError(404, "Report not found");
+  if (issue.status !== "open") throw new ApiError(409, "This report is already resolved");
+
+  const now = new Date();
+  const { modifiedCount } = await bookings().updateOne(
+    { _id: bookingId, issues: { $elemMatch: { _id: issueId, status: "open" } } },
+    {
+      $set: {
+        "issues.$.status": "resolved",
+        "issues.$.resolution": resolution,
+        "issues.$.resolvedAt": now,
+        "issues.$.resolvedBy": new ObjectId(user.id),
+        updatedAt: now,
+      },
+    }
+  );
+  if (!modifiedCount) throw new ApiError(409, "This report was just updated. Refresh and try again.");
+
+  const role = issue.reporterRole === "manager" ? "manager" : "customer";
+  await notify(
+    [issue.reportedBy],
+    {
+      type: "booking_issue_resolved",
+      title: "CaterPro replied to your report",
+      message: `About ${booking.packageSnapshot.name}: ${resolution}`,
+      link: bookingLink(role, bookingId),
+    },
+    { subject: "CaterPro replied to your report", lines: [`About ${booking.packageSnapshot.name}: ${resolution}`], actionLabel: "View booking" }
+  );
+
+  res.json({ success: true, data: { _id: issueId, status: "resolved" } });
 });
 
 export default router;

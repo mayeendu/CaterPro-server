@@ -13,6 +13,8 @@ export async function ensureIndexes(db: Db) {
     db.collection("bookings").createIndex({ customerId: 1, createdAt: -1 }),
     db.collection("bookings").createIndex({ managerId: 1, status: 1, eventDate: 1 }),
     db.collection("bookings").createIndex({ customerId: 1, packageId: 1, eventDate: 1, status: 1 }),
+    // The admin's "Reported problems" filter.
+    db.collection("bookings").createIndex({ "issues.status": 1, createdAt: -1 }, { sparse: true }),
     db.collection("notifications").createIndex({ userId: 1, createdAt: -1 }),
     db.collection("transactions").createIndex({ transactionId: 1 }, { unique: true }),
     db

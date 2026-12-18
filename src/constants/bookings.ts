@@ -46,3 +46,17 @@ export const STATUS_LABELS: Record<BookingStatus, string> = {
 
 // A booking counts as active (and blocks a duplicate request) in these statuses.
 export const ACTIVE_STATUSES: BookingStatus[] = ["pending", "confirmed", "preparation", "in_progress"];
+
+// Why a customer or caterer reports a problem with a booking. Reports go to the admins.
+export const ISSUE_REASONS = ["no_show", "quality", "late", "food_safety", "billing", "fraud", "conduct", "other"] as const;
+export type IssueReason = (typeof ISSUE_REASONS)[number];
+export const ISSUE_REASON_LABELS: Record<IssueReason, string> = {
+  no_show: "Caterer or customer didn't show up",
+  quality: "Food or service not as described",
+  late: "Late delivery or setup",
+  food_safety: "Food safety concern",
+  billing: "Payment or price problem",
+  fraud: "Suspected fraud or fake booking",
+  conduct: "Rude or unsafe behaviour",
+  other: "Something else",
+};

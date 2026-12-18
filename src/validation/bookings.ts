@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { z } from "zod";
-import { BOOKING_STATUSES, EVENT_TYPES, PAYMENT_STATUSES } from "../constants/bookings.js";
+import { BOOKING_STATUSES, EVENT_TYPES, ISSUE_REASONS, PAYMENT_STATUSES } from "../constants/bookings.js";
 import { addDays, isValidDay, todayInDhaka } from "../utils/dates.js";
 
 export const MAX_GUESTS = 5000;
@@ -48,6 +48,7 @@ export const bookingListQuery = z
     status: statusList,
     paymentStatus: z.union([z.enum(PAYMENT_STATUSES), z.literal("")]).optional(),
     awaitingPayment: z.enum(["true", "false"]).optional(),
+    issues: z.enum(["open", "any"]).optional(),
     search: z.string().trim().max(80).optional(),
     manager: z.union([z.string().refine(ObjectId.isValid, "Manager is not valid"), z.literal("")]).optional(),
     from: z.union([day, z.literal("")]).optional(),
@@ -63,3 +64,20 @@ export const calendarQuery = z
   .object({ from: day, to: day })
   .refine((q) => q.from <= q.to, { message: "'from' must be on or before 'to'", path: ["to"] })
   .refine((q) => q.to <= addDays(q.from, 45), { message: "Ask for at most 45 days at a time", path: ["to"] });
+
+export const reportIssueSchema = z.object({
+  reason: z.enum(ISSUE_REASONS, { error: "Pick what went wrong" }),
+  message: z
+    .string({ error: "Describe the problem" })
+    .trim()
+    .min(10, "Describe the problem in at least 10 characters")
+    .max(1000, "Keep the description under 1000 characters"),
+});
+
+export const resolveIssueSchema = z.object({
+  resolution: z
+    .string({ error: "Write what was done" })
+    .trim()
+    .min(5, "Write what was done in at least 5 characters")
+    .max(500, "Keep the note under 500 characters"),
+});
